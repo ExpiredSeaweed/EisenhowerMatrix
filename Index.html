@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Eisenhower Matrix (Canvas Ready)</title>
+    
+    <!-- PWA Setup (Works when hosted, but less reliable when running as a local file) -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#4f46e5">
+    <link rel="apple-touch-icon" href="https://placehold.co/192x192/4f46e5/ffffff?text=E-M">
+    <link rel="manifest" href="data:application/json;base64,eyJpY29ucyI6IFt7InNyYyI6ICJodHRwczovL3BsYWNlaG9sZC5jby8xOTJ4MTkyLzRmNDZlNQvMDAwMD8/dGV4dD1FLU0iLCAic2l6ZXMiOiAiMTkyeDE5MiIsICJ0eXBlIjogImltYWdlL3BuZyJ9LCB7InNyYyI6ICJodHRwczovL3BsYWNlaG9sZC5jby81MTJ4NTEyLzRmNDZlNQvMDAwMD8/dGV4dD1FLU0iLCAic2l6ZXMiOiAiNTEyeDUxMiIsICJ0eXBlIjogImltYWdlL2pwZWcifV0sICJuYW1lIjogIkVpc2VuaG93ZXIvUGxhbm5lciIsICJzaG9ydF9uYW1lIjoiTWF0cml4IiwiZGlzcGxheSI6ICJzdGFuZGFsb25lIiwgInN0YXJ0X3VybCI6ICIuLz8iLCJiYWNrZ3JvdW5kX2NvbG9yIjogIiNmN2Y5Y2YiLCJ0aGVtZV9jb2xvciI6ICIjNGY0NmU1In0=">
+
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Use Inter font family -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+        .quadrant-container {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .task-card {
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
+        }
+        .task-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+        }
+        .quadrant-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        .quadrant-container::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 3px;
+        }
+        .chunk-item {
+            display: flex;
+            align-items: flex-start; 
+        }
+        .chunk-description-input {
+            resize: vertical; 
+            min-height: 48px;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4">
+
+    <!-- Header and User Info -->
+    <header class="mb-6 p-4 bg-white shadow-lg rounded-xl">
+        <h1 class="text-3xl font-extrabold text-gray-800">
+            <i data-lucide="calendar-check" class="inline-block w-8 h-8 mr-2 text-indigo-600"></i>
+            Daily Eisenhower Matrix
+        </h1>
+        <p class="text-sm text-gray-500 mt-1">Plan your priorities for the selected day.</p>
+        
+        <!-- Date Selector -->
+        <div class="mt-4 flex flex-col sm:flex-row sm:items-center sm:space-x-4 space-y-3 sm:space-y-0">
+            <div class="flex items-center space-x-3">
+                <label for="planning-date-input" class="text-base font-semibold text-gray-700 flex-shrink-0">Viewing Date:</label>
+                <input type="date" id="planning-date-input" 
+                       class="p-2 border border-gray-300 rounded-lg shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-base flex-grow">
+            </div>
+
+            <!-- Daily Progress Display -->
+            <div id="daily-progress-container" class="w-full sm:w-auto flex-grow p-3 bg-indigo-50 rounded-lg border border-indigo-200">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-sm font-semibold text-indigo-700">Daily Progress</span>
+                    <span id="progress-percentage" class="text-lg font-bold text-indigo-800">0%</span>
+                </div>
+                <div class="w-full bg-indigo-200 rounded-full h-2">
+                    <div id="progress-bar" class="bg-indigo-600 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+        
+        <p id="user-info" class="text-xs text-gray-400 mt-2">Loading authentication...</p>
+    </header>
+
+    <!-- Loading Indicator -->
+    <div id="loading" class="text-center p-8 text-indigo-500 font-semibold hidden">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500 mx-auto mb-2"></div>
+        Connecting to Database...
+    </div>
+
+    <!-- Main Content Area: Matrix View -->
+    <section id="matrix-view">
+        <main id="matrix-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Quadrants will be dynamically inserted here -->
+        </main>
+    </section>
+
+    <!-- Add New Task Floating Action Button -->
+    <button id="open-add-task-modal" class="fixed bottom-6 right-6 p-4 bg-indigo-600 text-white rounded-full shadow-2xl hover:bg-indigo-700 transition duration-300 transform hover:scale-105 z-10">
+        <i data-lucide="plus" class="w-6 h-6"></i>
+    </button>
+
+    <!-- Modal for Adding/Editing Task -->
+    <dialog id="task-modal" class="modal rounded-xl shadow-2xl p-6 backdrop:bg-black/50 w-full max-w-lg">
+        <h2 id="modal-title" class="text-2xl font-bold mb-4 text-gray-800">Add New Task</h2>
+        
+        <!-- MESSAGE BOX FOR VALIDATION ERRORS -->
+        <div id="modal-message-box" class="hidden p-3 mb-4 text-sm font-medium text-red-700 bg-red-100 rounded-lg" role="alert"></div>
+
+        <form id="task-form" class="space-y-4">
+            <!-- Title -->
+            <div>
+                <label for="task-title" class="block text-sm font-medium text-gray-700">Task Title (The main goal)</label>
+                <input type="text" id="task-title" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-3 border focus:border-indigo-500 focus:ring-indigo-500" placeholder="e.g., Finish Project Proposal">
+            </div>
+
+            <!-- Optional Task Description/Notes -->
+            <div>
+                <label for="task-description" class="block text-sm font-medium text-gray-700">Optional: Task Description / Notes</label>
+                <textarea id="task-description" rows="3" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm p-3 border focus:border-indigo-500 focus:ring-indigo-500" placeholder="Detailed requirements, resources needed, or context for the task."></textarea>
+            </div>
+
+            <!-- Quadrant Selector -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Assign Quadrant</label>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="p-3 border rounded-lg flex items-center cursor-pointer hover:bg-red-50 transition duration-150 border-red-200">
+                        <input type="radio" name="quadrant" value="DO" required class="form-radio text-red-500 focus:ring-red-500" checked>
+                        <span class="ml-2 font-semibold text-red-600">DO (Urgent/Important)</span>
+                    </label>
+                    <label class="p-3 border rounded-lg flex items-center cursor-pointer hover:bg-green-50 transition duration-150 border-green-200">
+                        <input type="radio" name="quadrant" value="SCHEDULE" required class="form-radio text-green-500 focus:ring-green-500">
+                        <span class="ml-2 font-semibold text-green-600">SCHEDULE (Important/Not Urgent)</span>
+                    </label>
+                    <label class="p-3 border rounded-lg flex items-center cursor-pointer hover:bg-yellow-50 transition duration-150 border-yellow-200">
+                        <input type="radio" name="quadrant" value="DELEGATE" required class="form-radio text-yellow-500 focus:ring-yellow-500">
+                        <span class="ml-2 font-semibold text-yellow-600">DELEGATE (Urgent/Not Important)</span>
+                    </label>
+                    <label class="p-3 border rounded-lg flex items-center cursor-pointer hover:bg-gray-50 transition duration-150 border-gray-200">
+                        <input type="radio" name="quadrant" value="AVOID" required class="form-radio text-gray-500 focus:ring-gray-500">
+                        <span class="ml-2 font-semibold text-gray-600">AVOID (Not Urgent/Not Important)</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Chunks Section -->
+            <div class="pt-4 border-t mt-4">
+                <h3 class="text-lg font-semibold text-gray-800 mb-2">Manageable Chunks (Subtasks)</h3>
+                <div id="chunks-container" class="space-y-3">
+                    <!-- Dynamic chunks will be added here -->
+                </div>
+                <button type="button" id="add-chunk-btn" class="mt-4 w-full flex items-center justify-center py-2 px-4 border border-indigo-200 rounded-lg text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition duration-150">
+                    <i data-lucide="list-plus" class="w-4 h-4 mr-2"></i> Add Task Chunk
+                </button>
+            </div>
+
+            <div class="flex justify-between space-x-3 pt-4 border-t mt-4">
+                <button type="button" id="delete-task-btn" class="hidden py-2 px-4 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition duration-150 flex-grow">
+                    Delete Task
+                </button>
+                <div class="flex space-x-3 ml-auto">
+                    <button type="button" id="close-modal" class="py-2 px-4 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition duration-150">Cancel</button>
+                    <button type="submit" id="save-task-btn" class="py-2 px-4 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition duration-150">Save Task</button>
+                </div>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Custom Confirmation Modal (Replaces window.confirm) -->
+    <dialog id="confirmation-modal" class="modal rounded-xl shadow-2xl p-6 backdrop:bg-black/50 w-full max-w-sm">
+        <h3 class="text-xl font-bold mb-4 text-gray-800">Confirm Action</h3>
+        <p id="confirm-message" class="mb-6 text-gray-600"></p>
+        <div class="flex justify-end space-x-3">
+            <button id="confirm-cancel" class="py-2 px-4 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition duration-150">Cancel</button>
+            <button id="confirm-ok" class="py-2 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700 transition duration-150">Confirm Delete</button>
+        </div>
+    </dialog>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, serverTimestamp, updateDoc, setLogLevel, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Canvas Environment Variables Integration ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : JSON.parse('{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db;
+        let auth;
+        let userId = null;
+        let isAuthReady = false;
+        let unsubscribe = null;
+        let currentTaskId = null;
+        let allTasks = []; 
+        let currentPlanningDate = ''; 
+
+        // Set log level for debugging
+        setLogLevel('Debug');
+
+        // --- Constants and Utilities ---
+        const generateId = () => Math.random().toString(36).substring(2, 9);
+        const getTodayDateString = () => new Date().toISOString().slice(0, 10); 
+
+        const QUADRANTS = {
+            DO: { title: "DO (Urgent & Important)", color: "bg-red-50", border: "border-red-500", text: "text-red-700", desc: "Focus and act now." },
+            SCHEDULE: { title: "SCHEDULE (Important & Not Urgent)", color: "bg-green-50", border: "border-green-500", text: "text-green-700", desc: "Plan time for deep work." },
+            DELEGATE: { title: "DELEGATE (Urgent & Not Important)", color: "bg-yellow-50", border: "border-yellow-500", text: "text-yellow-700", desc: "Hand off or minimize." },
+            AVOID: { title: "AVOID (Not Urgent & Not Important)", color: "bg-gray-50", border: "border-gray-500", text: "text-gray-700", desc: "Review and eliminate." }
+        };
+        
+        // Custom Modal for Confirmation (replaces window.confirm)
+        const showConfirmModal = (message) => {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('confirmation-modal');
+                document.getElementById('confirm-message').textContent = message;
+
+                const handleConfirm = () => { modal.close(); resolve(true); removeListeners(); };
+                const handleCancel = () => { modal.close(); resolve(false); removeListeners(); };
+
+                const confirmOk = document.getElementById('confirm-ok');
+                const confirmCancel = document.getElementById('confirm-cancel');
+
+                confirmOk.addEventListener('click', handleConfirm);
+                confirmCancel.addEventListener('click', handleCancel);
+
+                const removeListeners = () => {
+                    confirmOk.removeEventListener('click', handleConfirm);
+                    confirmCancel.removeEventListener('click', handleCancel);
+                };
+
+                modal.showModal();
+            });
+        };
+        
+        const createChunkElement = (chunk = null) => {
+            const chunkId = chunk?.chunkId || generateId();
+            const description = chunk?.description || ''; 
+            const chunkDiv = document.createElement('div');
+            chunkDiv.className = 'chunk-item flex items-center space-x-2 p-2 bg-white rounded-lg border border-gray-200';
+            chunkDiv.dataset.chunkId = chunkId;
+
+            chunkDiv.innerHTML = `
+                <textarea rows="2" placeholder="Optional: Add detailed instructions or notes here..."
+                       class="chunk-description-input flex-grow py-1 px-2 border border-gray-100 rounded-md text-sm focus:border-indigo-500">${description}</textarea>
+                <button type="button" class="remove-chunk-btn p-1 text-red-400 hover:text-red-600 transition duration-150 flex-shrink-0" title="Remove Chunk">
+                    <i data-lucide="minus-circle" class="w-4 h-4"></i>
+                </button>
+            `;
+            
+            lucide.createIcons();
+            return chunkDiv;
+        };
+
+
+        // --- Core Firebase and Authentication Setup ---
+        
+        const initFirebase = async () => {
+            document.getElementById('loading').classList.remove('hidden');
+
+            if (!Object.keys(firebaseConfig).length || !firebaseConfig.projectId) {
+                console.error("Firebase config is missing. The app will not save data.");
+                document.getElementById('loading').textContent = "ERROR: Firebase Configuration Missing. Data cannot be saved.";
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                await setPersistence(auth, browserLocalPersistence);
+
+                // Initial sign-in using the provided token (or anonymously)
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth); 
+                }
+
+                // Listener confirms the final authenticated state
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        document.getElementById('user-info').textContent = `User ID: ${userId} | App ID: ${appId}`;
+                        isAuthReady = true;
+                        
+                        // Set initial date and start listener
+                        const today = getTodayDateString();
+                        currentPlanningDate = today;
+                        document.getElementById('planning-date-input').value = today;
+                        startRealtimeListener();
+
+                    } else {
+                        isAuthReady = true;
+                        console.error("Authentication Failed, using anonymous ID.");
+                    }
+                    document.getElementById('loading').classList.add('hidden');
+                });
+            } catch (error) {
+                console.error("Error initializing Firebase:", error);
+                document.getElementById('loading').textContent = `Error initializing Firebase: ${error.message}`;
+            }
+        };
+
+        // --- Firestore Operations and Real-time Listening ---
+        
+        const getTaskCollectionRef = () => {
+            if (!db || !userId) return null;
+            // Uses the private data path: /artifacts/{appId}/users/{userId}/...
+            return collection(db, `artifacts/${appId}/users/${userId}/simple_eisenhower_tasks`);
+        };
+
+        const startRealtimeListener = () => {
+            if (unsubscribe) unsubscribe();
+
+            const tasksRef = getTaskCollectionRef();
+            if (!tasksRef) {
+                console.warn("Cannot start listener: Firebase not ready.");
+                return;
+            }
+
+            // Filter tasks by the current planning date
+            const q = query(tasksRef, where("planningDate", "==", currentPlanningDate));
+
+            unsubscribe = onSnapshot(q, (snapshot) => {
+                allTasks = [];
+                snapshot.forEach(doc => {
+                    allTasks.push({ id: doc.id, ...doc.data() });
+                });
+                renderMatrix();
+                updateDailyProgress();
+            }, (error) => {
+                console.error("Error listening to tasks:", error);
+            });
+        };
+        
+        // --- Daily Progress Calculation ---
+        const updateDailyProgress = () => {
+            let totalChunks = 0;
+            let completedChunks = 0;
+
+            allTasks.forEach(task => {
+                (task.chunks || []).forEach(chunk => {
+                    totalChunks++;
+                    if (chunk.isComplete) {
+                        completedChunks++;
+                    }
+                });
+            });
+
+            const percentage = totalChunks > 0 
+                ? Math.round((completedChunks / totalChunks) * 100) 
+                : 0;
+
+            const percentageEl = document.getElementById('progress-percentage');
+            const barEl = document.getElementById('progress-bar');
+            
+            percentageEl.textContent = `${percentage}%`;
+            barEl.style.width = `${percentage}%`;
+            
+            if (percentage === 100 && totalChunks > 0) {
+                barEl.classList.remove('bg-indigo-600');
+                barEl.classList.add('bg-green-600');
+            } else {
+                barEl.classList.remove('bg-green-600');
+                barEl.classList.add('bg-indigo-600');
+            }
+        };
+
+        const saveTask = async (taskData) => {
+            if (!isAuthReady) return console.error("Auth not ready.");
+            
+            // A task is complete only if it has chunks AND all chunks are complete.
+            taskData.isComplete = taskData.chunks.length > 0 && 
+                                  taskData.chunks.every(chunk => chunk.isComplete);
+            
+            if (taskData.isComplete && !taskData.completedOn) {
+                taskData.completedOn = getTodayDateString();
+            } else if (!taskData.isComplete) {
+                 taskData.completedOn = null;
+            }
+
+            const taskToSave = {
+                ...taskData,
+                planningDate: currentPlanningDate, 
+                createdAt: taskData.createdAt || serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            };
+
+            const tasksRef = getTaskCollectionRef();
+            if (!tasksRef) return console.error("Database reference not available.");
+
+            try {
+                const docRef = taskData.id 
+                    ? doc(tasksRef, taskData.id) 
+                    : doc(tasksRef);
+                
+                delete taskToSave.id; 
+                await setDoc(docRef, taskToSave, { merge: true });
+
+                taskModal.close();
+            } catch (e) {
+                console.error("Error saving document: ", e);
+            }
+        };
+        
+        const updateChunkStatus = async (taskId, chunkId, isChecked) => {
+            if (!isAuthReady || !taskId) return console.error("Update failed: Auth not ready or Task ID missing.");
+
+            const tasksRef = getTaskCollectionRef();
+            if (!tasksRef) return;
+            const docRef = doc(tasksRef, taskId);
+
+            const task = allTasks.find(obj => obj.id === taskId);
+            if (!task) return console.error("Task not found locally.");
+
+            let updatedChunks = JSON.parse(JSON.stringify(task.chunks));
+            let allChunksComplete = true;
+
+            for (let chunk of updatedChunks) {
+                if (chunk.chunkId === chunkId) {
+                    chunk.isComplete = isChecked;
+                }
+                if (!chunk.isComplete) {
+                    allChunksComplete = false;
+                }
+            }
+            
+            const completedOn = allChunksComplete ? getTodayDateString() : null;
+
+            try {
+                await updateDoc(docRef, {
+                    chunks: updatedChunks,
+                    isComplete: allChunksComplete,
+                    completedOn: completedOn,
+                    updatedAt: serverTimestamp()
+                });
+            } catch (e) {
+                console.error("Error updating chunk status:", e);
+            }
+        };
+
+
+        const deleteTask = async (id) => {
+            if (!isAuthReady || !id) return;
+            const tasksRef = getTaskCollectionRef();
+            if (!tasksRef) return;
+
+            const confirmed = await showConfirmModal("Are you sure you want to delete this task?");
+            if (!confirmed) {
+                return;
+            }
+
+            try {
+                await deleteDoc(doc(tasksRef, id));
+                taskModal.close();
+            } catch (e) {
+                console.error("Error deleting document: ", e);
+            }
+        };
+
+        // --- View Rendering (Matrix) ---
+
+        const renderMatrix = () => {
+            const grid = document.getElementById('matrix-grid');
+            grid.innerHTML = ''; 
+            
+            // Sort tasks by completion status (incomplete first)
+            const sortedTasks = allTasks.sort((a, b) => (a.isComplete === b.isComplete) ? 0 : a.isComplete ? 1 : -1);
+
+            Object.entries(QUADRANTS).forEach(([quadrantKey, data]) => {
+                const quadrantDiv = document.createElement('div');
+                quadrantDiv.className = `p-4 rounded-xl border-t-8 ${data.border} ${data.color} shadow-lg flex flex-col`;
+                quadrantDiv.innerHTML = `
+                    <h2 class="text-xl font-bold ${data.text} mb-1">${data.title}</h2>
+                    <p class="text-xs text-gray-500 mb-4">${data.desc}</p>
+                    <div id="quadrant-${quadrantKey}" class="quadrant-container flex-grow space-y-3 pr-2">
+                        <!-- Task cards go here -->
+                    </div>
+                `;
+                grid.appendChild(quadrantDiv);
+
+                const container = quadrantDiv.querySelector(`#quadrant-${quadrantKey}`);
+                
+                const tasksInQuadrant = sortedTasks.filter(task => task.quadrant === quadrantKey);
+
+                if (tasksInQuadrant.length === 0) {
+                     container.innerHTML = `<p class="text-sm text-gray-400 p-4 text-center">No tasks assigned to this quadrant for ${currentPlanningDate}.</p>`;
+                } else {
+                    tasksInQuadrant.forEach(task => {
+                        const card = createTaskCard(task, data.border);
+                        container.appendChild(card);
+                    });
+                }
+            });
+            lucide.createIcons();
+            attachTaskListeners();
+        };
+
+        const createTaskCard = (task, borderClass) => {
+            const card = document.createElement('div');
+            card.className = `task-card p-4 bg-white rounded-lg shadow-md border ${borderClass} border-opacity-30 flex flex-col`;
+            card.dataset.id = task.id;
+            
+            const isComplete = task.isComplete || false;
+            const totalChunks = task.chunks?.length || 0;
+            const completedChunks = task.chunks?.filter(c => c.isComplete).length || 0;
+            const progress = totalChunks > 0 ? Math.round((completedChunks / totalChunks) * 100) : 0;
+            
+            // Chunks list for card
+            const chunksHtml = task.chunks?.map(chunk => `
+                <div class="chunk-item py-1 task-chunk" data-task-id="${task.id}" data-chunk-id="${chunk.chunkId}">
+                    <input type="checkbox" 
+                           class="form-checkbox h-4 w-4 text-indigo-600 rounded mr-2 mt-1 chunk-toggle cursor-pointer flex-shrink-0" 
+                           ${chunk.isComplete ? 'checked' : ''} 
+                           title="Check off this chunk">
+                    <span class="${chunk.isComplete ? 'line-through text-gray-400' : 'text-gray-700'} text-sm flex-grow min-w-0 whitespace-pre-wrap">${chunk.description}</span>
+                </div>
+            `).join('') || '<p class="text-sm text-gray-400">No chunks defined for this task.</p>';
+
+
+            card.innerHTML = `
+                <div class="flex items-start justify-between mb-2">
+                    <div class="flex-grow">
+                        <h3 class="text-lg font-bold text-gray-800 ${isComplete ? 'line-through text-gray-500' : ''}">${task.title}</h3>
+                        
+                        ${task.description && task.description.length > 0 ? 
+                            `<p class="text-sm text-gray-600 mt-1 mb-2 whitespace-pre-wrap">${task.description}</p>` : ''}
+
+                        ${isComplete ? `<p class="text-xs text-gray-400 mt-1">Completed: ${task.completedOn}</p>` : ''}
+                    </div>
+                    <button class="edit-btn p-1 rounded hover:bg-gray-100 flex-shrink-0" data-id="${task.id}" title="Edit Task">
+                        <i data-lucide="edit-3" class="w-4 h-4 text-gray-500"></i>
+                    </button>
+                </div>
+                
+                <!-- Progress Bar -->
+                <div class="w-full bg-gray-200 rounded-full h-2 mb-3">
+                    <div class="bg-indigo-500 h-2 rounded-full transition-all duration-500" style="width: ${progress}%"></div>
+                </div>
+
+                <!-- Chunks List -->
+                <div class="mt-2 p-2 bg-gray-50 rounded-lg max-h-48 overflow-y-auto border border-gray-100 space-y-1">
+                    ${chunksHtml}
+                </div>
+            `;
+            
+            card.querySelector('.edit-btn').onclick = (e) => {
+                e.stopPropagation();
+                const taskToEdit = allTasks.find(a => a.id === task.id);
+                if (taskToEdit) openTaskModal(taskToEdit);
+            };
+
+            return card;
+        };
+        
+        // --- Event Delegation for Checkbox Toggling ---
+        const attachTaskListeners = () => {
+            const grid = document.getElementById('matrix-grid');
+            if (grid) {
+                grid.removeEventListener('click', handleChunkToggleClick);
+                grid.addEventListener('click', handleChunkToggleClick);
+            }
+        };
+
+        const handleChunkToggleClick = (e) => {
+            if (e.target.tagName === 'INPUT' && e.target.type === 'checkbox' && e.target.classList.contains('chunk-toggle')) {
+                e.stopPropagation(); 
+                
+                const checkbox = e.target;
+                const chunkEl = checkbox.closest('.task-chunk');
+                if (!chunkEl) return;
+
+                const taskId = chunkEl.dataset.taskId;
+                const chunkId = chunkEl.dataset.chunkId;
+                const isChecked = checkbox.checked; 
+
+                if (taskId && chunkId) {
+                    updateChunkStatus(taskId, chunkId, isChecked);
+                }
+            }
+        };
+
+
+        // --- Modal Logic and Form Handling ---
+
+        const taskModal = document.getElementById('task-modal');
+        const taskForm = document.getElementById('task-form');
+        const deleteTaskBtn = document.getElementById('delete-task-btn');
+        const modalMessageBox = document.getElementById('modal-message-box');
+        const chunksContainer = document.getElementById('chunks-container');
+        const addChunkBtn = document.getElementById('add-chunk-btn');
+        const planningDateInput = document.getElementById('planning-date-input');
+        const taskDescriptionInput = document.getElementById('task-description'); 
+
+        // Event listener for date change
+        planningDateInput.addEventListener('change', (e) => {
+            currentPlanningDate = e.target.value;
+            if (isAuthReady) {
+                startRealtimeListener(); 
+            }
+        });
+
+        // Chunk removal via delegation in the modal
+        chunksContainer.addEventListener('click', (e) => {
+            if (e.target.closest('.remove-chunk-btn')) {
+                e.target.closest('.chunk-item').remove();
+            }
+        });
+
+        addChunkBtn.addEventListener('click', () => {
+            chunksContainer.appendChild(createChunkElement());
+        });
+
+
+        document.getElementById('open-add-task-modal').addEventListener('click', () => openTaskModal(null));
+        document.getElementById('close-modal').addEventListener('click', () => taskModal.close());
+        deleteTaskBtn.addEventListener('click', () => deleteTask(currentTaskId));
+
+        const openTaskModal = (task = null) => {
+            taskForm.reset();
+            chunksContainer.innerHTML = '';
+            currentTaskId = task?.id || null;
+            modalMessageBox.classList.add('hidden'); 
+
+            document.getElementById('modal-title').textContent = task ? 'Edit Task' : 'Add New Task';
+            deleteTaskBtn.classList.toggle('hidden', !task);
+            document.getElementById('save-task-btn').textContent = task ? 'Save Changes' : 'Create Task';
+
+            if (task) {
+                document.getElementById('task-title').value = task.title;
+                taskDescriptionInput.value = task.description || ''; 
+
+                const quadrantRadio = document.querySelector(`input[name="quadrant"][value="${task.quadrant}"]`);
+                if(quadrantRadio) quadrantRadio.checked = true;
+                
+                // Populate chunks
+                (task.chunks || []).forEach(chunk => chunksContainer.appendChild(createChunkElement(chunk)));
+
+            } else {
+                document.querySelector('input[name="quadrant"][value="DO"]').checked = true;
+                chunksContainer.appendChild(createChunkElement()); // Start with one empty chunk
+            }
+            
+            lucide.createIcons();
+            taskModal.showModal();
+        };
+        
+        taskForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const title = document.getElementById('task-title').value.trim();
+            const description = taskDescriptionInput.value.trim();
+            const quadrant = document.querySelector('input[name="quadrant"]:checked').value;
+            
+            modalMessageBox.classList.add('hidden');
+            modalMessageBox.textContent = '';
+
+            const existingTask = allTasks.find(t => t.id === currentTaskId) || {};
+            const existingChunksMap = new Map((existingTask.chunks || []).map(c => [c.chunkId, c]));
+
+            const chunks = Array.from(chunksContainer.querySelectorAll('.chunk-item')).map(chunkEl => {
+                const chunkId = chunkEl.dataset.chunkId;
+                const description = chunkEl.querySelector('.chunk-description-input').value.trim(); 
+                
+                // Preserve isComplete status from existing data
+                const isComplete = existingChunksMap.get(chunkId)?.isComplete || false; 
+                
+                return {
+                    chunkId: chunkId,
+                    description: description,
+                    isComplete: isComplete,
+                };
+            }).filter(chunk => chunk.description.length > 0);
+            
+            // Validation Checks
+            if (title.length === 0) {
+                modalMessageBox.textContent = 'The Task Title is required.';
+                modalMessageBox.classList.remove('hidden');
+                return;
+            }
+            if (chunks.length === 0) {
+                modalMessageBox.textContent = 'You must have at least one Chunk (subtask).';
+                modalMessageBox.classList.remove('hidden');
+                return;
+            }
+
+            // Construct Final Task Data and Save
+            const taskData = {
+                id: currentTaskId,
+                title: title,
+                description: description, 
+                quadrant: quadrant, 
+                chunks: chunks,
+            };
+
+            await saveTask(taskData);
+        });
+
+        // --- Initialization ---
+
+        window.onload = initFirebase;
+    </script>
+</body>
+</html>
+
